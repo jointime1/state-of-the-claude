@@ -1,6 +1,6 @@
 # Агентная разработка с Claude Code
 
-*Актуально на 28 мая 2026 (v2.1.153). Всё проверено по официальной документации*
+*Актуально на 31 мая 2026 (v2.1.158). Всё проверено по официальной документации*
 
 ---
 
@@ -81,7 +81,9 @@ Plugins — экосистема расширений для Claude Code. Пла
 - **Зависимости плагинов** (v2.1.143): `claude plugin disable` отказывается выключать плагин, на который ссылается другой включённый, и показывает копируемую disable-chain. `claude plugin enable` авто-включает транзитивные зависимости
 - **`claude plugin details <name>`** (v2.1.139) и `/plugin`-браузер (v2.1.143) показывают компонент-инвентарь и projected per-session token cost — оценку расхода контекста до установки
 - Плагин с корневым `SKILL.md` без папки `skills/` автоматически экспонируется как skill (v2.1.142)
-- `/plugin` browse и discover показывают дату последнего обновления плагина (v2.1.144) и компонент-инвентарь ещё до установки (v2.1.145); после enable/disable/uninstall возвращает к списку Installed
+- `/plugin` browse и discover показывают дату последнего обновления плагина (v2.1.144) и компонент-инвентарь ещё до установки (v2.1.145); после enable/disable/uninstall возвращает к списку Installed. Discover tab (v2.1.154) закрепляет плагины с пометкой «suggested for this directory» по relevance-сигналам текущего каталога
+- `defaultEnabled: false` в `plugin.json` или marketplace entry (v2.1.154) — плагин ставится, но не включается, пока пользователь не сделает это вручную через `/plugin` или `claude plugin enable`; зависимости включённых плагинов по-прежнему подтягиваются автоматически
+- Плагины в `.claude/skills/` автоматически загружаются без маркетплейса (v2.1.157); `claude plugin init <name>` — scaffold нового плагина в этой директории. Автодополнение для аргументов `/plugin`: subcommands, имена установленных плагинов и плагины из подключённых маркетплейсов
 
 ### 1.3 Permissions — баланс безопасности и скорости
 
@@ -234,6 +236,8 @@ MCP (Model Context Protocol) — протокол для подключения 
 
 **Пагинация `tools/list`** (v2.1.144): MCP-серверы, возвращающие список инструментов несколькими страницами, больше не теряют всё, кроме первой. Если у вас был сервер с >100 tools и часть пропадала — это была эта бага.
 
+**Окружение MCP-подпроцессов** (v2.1.154): stdio-серверы получают переменные `CLAUDE_CODE_SESSION_ID` и `CLAUDECODE=1` — можно различать инвокацию из Claude Code и привязывать логи к сессии. `claude mcp list/get` (v2.1.154) показывает неподтверждённые `.mcp.json`-серверы как `⏸ Pending approval` вместо неявного автоконнекта, когда вывод пайпится.
+
 ### 1.5 Skills — знания по запросу
 
 Skills — это markdown-файлы с инструкциями и workflows, которые Claude подгружает по необходимости. В отличие от CLAUDE.md (грузится всегда), skills грузятся только когда нужны.
@@ -244,7 +248,9 @@ Skills — это markdown-файлы с инструкциями и workflows, 
 - `/debug` — автоматическая отладка
 - `/security-review` — аудит безопасности
 - `/batch` — массовые операции через worktrees (до 30 PR)
-- `/code-review` (v2.1.147, переименован из `/simplify`) — отчёт о correctness-багах на выбранном effort level (`/code-review high`). Флаг `--comment` постит находки как inline-review-комментарии в GitHub PR. Флаг `--fix` (v2.1.152) применяет находки прямо в рабочее дерево и снова показывает предложения по reuse, упрощению и эффективности; `/simplify` теперь вызывает `/code-review --fix`
+- `/code-review` (v2.1.147, переименован из `/simplify`) — отчёт о correctness-багах на выбранном effort level (`/code-review high`). Флаг `--comment` постит находки как inline-review-комментарии в GitHub PR. Флаг `--fix` (v2.1.152) применяет находки прямо в рабочее дерево
+- `/simplify` (v2.1.154) — снова отдельный cleanup-only review (reuse, simplification, efficiency, altitude) с авто-применением фиксов; багов не ищет — для bug-hunting используйте `/code-review`
+- `/workflows` (v2.1.154) — dynamic workflows: попросите Claude собрать workflow, и он оркестрирует от десятков до сотен фоновых агентов под одну крупную задачу. Команда показывает запущенные runs. Слово «workflow» в промпте триггерит создание; отключается настройкой «Workflow keyword trigger» в `/config`
 - `/loop` — запуск промпта/команды по интервалу (`/loop 5m /foo`). С v2.1.113: Esc отменяет запланированные wakeups
 - `/recap` (v2.1.108) — краткое саммари сессии: что произошло с прошлого раза. Автоматически включается когда возвращаетесь к длительной сессии, управляется через `/config`
 - `/tui fullscreen` (v2.1.110) — переключает текущий диалог в fullscreen-режим без мерцания (без пересоздания сессии)
@@ -335,6 +341,10 @@ You are a senior security engineer. Review code for:
 
 **`claude agents --json`** (v2.1.145) — список живых сессий в JSON-формате для скриптов. Терминальный таб-заголовок процесса `claude agents` показывает количество сессий, ждущих ввода.
 
+**`! <command>` и `claude --bg --exec '<command>'`** (v2.1.154): запуск shell-команды как фоновой сессии прямо из `claude agents` с возможностью attach/detach. `←←` для открытия agents view теперь работает на Bedrock/Vertex/Foundry и при отключённой телеметрии; `/logout` в этой вьюхе реально выходит из аккаунта (раньше отправлял в background-сессию).
+
+**`agent`-дефолт** (v2.1.157): поле `agent` в `settings.json` задаёт субагента по умолчанию для dispatched-сессий, `--agent <name>` — override per-launch.
+
 ---
 
 ## Часть 2. Рабочие паттерны
@@ -419,7 +429,7 @@ claude -w refactor-api
 
 **Субагенты тоже могут работать в worktrees:** `isolation: worktree` в frontmatter агента.
 
-**Переключение в существующий worktree:** инструмент `EnterWorktree` теперь принимает параметр `path` для перехода в уже существующий worktree репозитория.
+**Переключение в существующий worktree:** инструмент `EnterWorktree` теперь принимает параметр `path` для перехода в уже существующий worktree репозитория. С v2.1.157 умеет переключаться между Claude-managed worktrees mid-session, а не только заходить в новый; managed-worktrees остаются unlocked после завершения, чтобы `git worktree remove/prune` могли их подобрать.
 
 **Очистка:** при выходе без изменений — worktree удаляется автоматически. С изменениями — Claude спросит, оставить или удалить. Squash-merged PR worktrees тоже удаляются автоматически. С v2.1.143 при сбое `git worktree remove` Claude больше не делает fallback в `rm -rf` — gitignored и in-progress файлы не теряются.
 
@@ -548,15 +558,17 @@ CLAUDE.md          ← конвенции проекта
 
 - **low** — простые вопросы, быстрые правки
 - **medium** — лёгкая разработка
-- **high** — стандартная разработка (default для API-key, Bedrock/Vertex, Team и Enterprise с v2.1.94)
-- **xhigh** (v2.1.111, Opus 4.7) — между `high` и `max`. Другие модели падают на `high`
+- **high** — стандартная разработка (default для API-key, Bedrock/Vertex, Team и Enterprise с v2.1.94; для Opus 4.8 — дефолт всегда, с v2.1.154)
+- **xhigh** (v2.1.111, Opus 4.7/4.8) — между `high` и `max`. Другие модели падают на `high`
 - **max** — архитектурные решения (только Opus)
 
 Настройка: слайдер в `/model`, флаг `--effort`, переменная `CLAUDE_CODE_EFFORT_LEVEL`, или `effortLevel` в settings. С v2.1.153 `/model` снова сохраняет выбор как дефолт для новых сессий (как в IDE); чтобы сменить модель только для текущей сессии — `s` в model picker (бывшая клавиша `d`/`modelPicker:setAsDefault` переименована в `s`/`modelPicker:thisSessionOnly`). С v2.1.111: `/effort` без аргументов — открывает интерактивный слайдер (стрелки + Enter). С v2.1.133 уровень эффорта виден хукам (`effort.level` в JSON input) и Bash-командам через `$CLAUDE_EFFORT`.
 
-**Auto mode** (v2.1.111) — Claude сам выбирает effort по задаче. Флаг `--enable-auto-mode` больше не нужен, для Max-подписчиков включена для Opus 4.7. С v2.1.152 auto mode больше не требует отдельного opt-in согласия.
+**Auto mode** (v2.1.111) — Claude сам выбирает effort по задаче. Флаг `--enable-auto-mode` больше не нужен, для Max-подписчиков включена для Opus 4.7. С v2.1.152 auto mode больше не требует отдельного opt-in согласия. С v2.1.158 доступен на Bedrock, Vertex и Foundry для Opus 4.7 и Opus 4.8 — opt-in через `CLAUDE_CODE_ENABLE_AUTO_MODE=1`.
 
 **`--fallback-model`** (v2.1.152): если основная модель не найдена, Claude переключается на fallback-модель до конца сессии вместо того, чтобы заваливать каждый запрос ошибкой.
+
+**Opus 4.8** (v2.1.154) — новая дефолтная модель. По умолчанию работает на `high`, для самых сложных задач — `/effort xhigh`. Вместе с ней включён **lean system prompt** как дефолт для всех моделей, кроме Haiku, Sonnet и Opus 4.7/ранее — заметно меньше baseline-расход контекста. Claude теперь задаёт multiple-choice вопрос только тогда, когда реально не может выбрать сам — раньше уточнял, даже имея достаточно контекста. Слайдер `/effort` подписан «Faster»/«Smarter» вместо «Speed»/«Intelligence».
 
 ### 4.4 Контекстное окно: 1M токенов
 
@@ -590,6 +602,9 @@ Opus 4.6 и Sonnet 4.6 поддерживают 1M токенов по стан�
 - **Sandbox auto-allow и dangerous paths** (v2.1.116): авто-аппрув в sandbox больше не пропускает `rm`/`rmdir`, нацеленные на `/`, `$HOME` и другие критические системные каталоги — проверка на опасные пути теперь выполняется всегда
 - **PowerShell permission bypass** (v2.1.149): встроенные `cd`-функции (`cd..`, `cd\`, `cd~`, `X:`) меняли рабочую директорию незаметно, позволяя последующей команде читать вне workspace. Также закрыт парсер, доверявший устаревшим значениям `PWD`/`OLDPWD`/`DIRSTACK` после `cd`/`pushd`/`popd`
 - **Sandbox write allowlist в worktrees** (v2.1.149): в git worktree allowlist на запись покрывал весь корень основного репозитория вместо только shared `.git` (с запретом на `hooks/` и `config`)
+- **Auto-mode classifier против data exfiltration** (v2.1.154): улучшено детектирование bulk-переносов содержимого репозитория
+- **`rm -rf $HOME` с trailing slash** (v2.1.154) — закрыт пропуск блокировки опасного пути, когда `HOME` оканчивается слэшем
+- **Streaming tool execution всегда включён** (v2.1.154) — в том числе при отключённой телеметрии и на Bedrock/Vertex/Foundry; раньше был за feature flag
 
 **Важно:** продолжают выходить security-фиксы для Bash/PowerShell permission engine. Обновляйтесь до v2.1.149 — закрыты PowerShell `cd`-bypass и утечка sandbox write allowlist в worktrees; ранее в v2.1.126 была закрыта уязвимость с `allowManagedDomainsOnly` (игнорировалась при определённых конфигурациях).
 
@@ -620,13 +635,13 @@ Claude Code поддерживает сторонних провайдеров �
 
 **Windows:** PowerShell tool (v2.1.111) постепенно раскатывается. Включить/выключить — `CLAUDE_CODE_USE_POWERSHELL_TOOL=1`. На Linux/macOS тоже работает, если `pwsh` в PATH. Исправлены permission rules с drive-letter путями и case-insensitive матчинг путей. С v2.1.120 Git Bash больше не требуется — PowerShell используется как fallback shell. С v2.1.126 PowerShell 7 определяется и используется как основной shell. С v2.1.143 PowerShell tool по умолчанию включён на Windows для Bedrock/Vertex/Foundry — опт-аут через `CLAUDE_CODE_USE_POWERSHELL_TOOL=0`. PowerShell теперь передаёт `-ExecutionPolicy Bypass`; вернуть прежнее поведение — `CLAUDE_CODE_POWERSHELL_RESPECT_EXECUTION_POLICY=1`.
 
-**Fast mode** (Claude Code Fast) с v2.1.142 по умолчанию использует Opus 4.7 (раньше Opus 4.6). Закрепить на 4.6 — `CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE=1`.
+**Fast mode** (Claude Code Fast) с v2.1.154 по умолчанию использует Opus 4.8 — 2x от стандартной цены за 2.5x скорости. `CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE` deprecated (удалят 1 июня 2026); чтобы запустить Opus 4.6 в fast mode — `/model claude-opus-4-6[1m]`, затем `/fast on`.
 
 `wslInheritsWindowsSettings: true` (v2.1.118) — WSL-сессии наследуют managed settings с Windows-стороны.
 
 Vim visual mode (v2.1.118): добавлены `v` (visual) и `V` (visual-line) режимы в vim mode.
 
-**Observability:** `OTEL_LOG_RAW_API_BODIES=1` (v2.1.111) — эмитит полные тела API request/response как OpenTelemetry log events. Для отладки в enterprise. Спаны `claude_code.tool` (v2.1.145) дополнились атрибутами `agent_id` и `parent_agent_id` — можно строить trace-дерево по субагентам и teammates.
+**Observability:** `OTEL_LOG_RAW_API_BODIES=1` (v2.1.111) — эмитит полные тела API request/response как OpenTelemetry log events. Для отладки в enterprise. Спаны `claude_code.tool` (v2.1.145) дополнились атрибутами `agent_id` и `parent_agent_id` — можно строить trace-дерево по субагентам и teammates. С v2.1.157 `OTEL_LOG_TOOL_DETAILS=1` добавляет `tool_parameters` (bash-команды, имена MCP-инструментов и skills) в `tool_decision`-события.
 
 **Auto-updater** (v2.1.147): ретраит транзиентные сетевые ошибки, на финальном фейле репортит конкретную категорию ошибки и OS error code, показывает текущую версию. Меньше тихих фейлов в managed-окружениях с нестабильной сетью.
 
